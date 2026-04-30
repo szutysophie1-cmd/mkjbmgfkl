@@ -1,0 +1,690 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>NEON GRID — Tower Defense</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05050A; --surface:#12121A; --glass:rgba(18,18,26,.7);
+  --cyan:#00F0FF; --lime:#C6FF00; --danger:#FF3B30; --warn:#FFD60A;
+  --text:#fff; --muted:#406468;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;overflow-x:hidden}
+.font-d{font-family:'Unbounded',sans-serif;letter-spacing:-.02em;text-transform:uppercase}
+.label{font-size:.65rem;letter-spacing:.2em;text-transform:uppercase;color:#80C8D0}
+.cyan{color:var(--cyan);text-shadow:0 0 12px rgba(0,240,255,.5)}
+.lime{color:var(--lime);text-shadow:0 0 12px rgba(198,255,0,.5)}
+.danger{color:var(--danger)}
+.panel{background:var(--glass);backdrop-filter:blur(12px);border:1px solid rgba(0,240,255,.2);position:relative;padding:1rem}
+.panel::before,.panel::after{content:'';position:absolute;width:14px;height:14px;border-color:var(--cyan)}
+.panel::before{top:-1px;left:-1px;border-top:2px solid;border-left:2px solid}
+.panel::after{bottom:-1px;right:-1px;border-bottom:2px solid;border-right:2px solid}
+.btn{font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.18em;font-size:.78rem;padding:.6rem 1.2rem;background:transparent;color:var(--cyan);border:1px solid var(--cyan);cursor:pointer;transition:all .1s}
+.btn:hover{background:var(--cyan);color:var(--bg);box-shadow:0 0 16px rgba(0,240,255,.6)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-lime{color:var(--lime);border-color:var(--lime)}
+.btn-lime:hover{background:var(--lime);color:var(--bg);box-shadow:0 0 16px rgba(198,255,0,.6)}
+.btn-danger{color:var(--danger);border-color:var(--danger)}
+.btn-danger:hover{background:var(--danger);color:var(--bg)}
+input{background:rgba(0,240,255,.05);border:1px solid rgba(0,240,255,.3);color:#fff;font-family:'JetBrains Mono',monospace;padding:.7rem 1rem;letter-spacing:.1em;outline:none;text-transform:uppercase;width:100%}
+input:focus{border-color:var(--cyan);box-shadow:0 0 12px rgba(0,240,255,.45)}
+.screen{min-height:100vh;padding:2rem;background:radial-gradient(circle at 25% 30%,rgba(0,240,255,.08) 0,transparent 50%),radial-gradient(circle at 75% 70%,rgba(198,255,0,.06) 0,transparent 50%),#05050A}
+.hidden{display:none!important}
+#splash{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#splash h1{font-size:clamp(3rem,8vw,6rem);font-weight:900}
+#splash form{max-width:400px;width:100%;margin-top:2rem}
+#splash form button{width:100%;margin-top:1rem}
+.lvl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:.75rem;margin-top:1.5rem}
+.lvl-cell{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Unbounded',sans-serif;font-size:1.2rem;background:var(--surface);border:1px solid rgba(0,240,255,.4);cursor:pointer;color:#fff;position:relative;text-transform:uppercase;transition:all .1s}
+.lvl-cell:hover:not(:disabled){background:rgba(0,240,255,.1);transform:scale(1.05)}
+.lvl-cell:disabled{opacity:.25;cursor:not-allowed;border-color:rgba(255,255,255,.1)}
+.lvl-cell.boss{border-color:var(--danger);color:var(--danger)}
+.lvl-cell.boss:hover:not(:disabled){background:rgba(255,59,48,.1)}
+.lvl-cell .stars{font-size:.65rem;margin-top:2px}
+.star-on{color:var(--lime)}
+.star-off{color:rgba(255,255,255,.15)}
+.hud{display:grid;grid-template-columns:auto 1fr auto;gap:1rem;align-items:center;margin-bottom:.75rem}
+.stats{display:flex;gap:1.5rem;justify-content:center;font-family:'Unbounded',sans-serif;font-size:1.1rem}
+.stats div{text-align:center}
+.stats .label{display:block;font-size:.55rem;color:rgba(255,255,255,.5);font-family:'JetBrains Mono',monospace}
+.game-grid{display:grid;grid-template-columns:180px 1fr 200px;gap:.75rem}
+.armory{display:flex;flex-direction:column;gap:.5rem}
+.tower-btn{padding:.7rem;background:var(--surface);border:1px solid rgba(255,255,255,.1);cursor:pointer;text-align:left;color:#fff;font-family:inherit;transition:all .1s;position:relative}
+.tower-btn:hover:not(:disabled){border-color:var(--cyan)}
+.tower-btn.active{border-color:var(--cyan);background:rgba(0,240,255,.1)}
+.tower-btn:disabled{opacity:.4;cursor:not-allowed}
+.tower-btn .name{font-family:'Unbounded',sans-serif;font-size:.8rem;text-transform:uppercase}
+.tower-btn .desc{font-size:.65rem;color:rgba(255,255,255,.5);margin-top:.2rem;line-height:1.3}
+.tower-btn .cost{font-size:.65rem;color:var(--lime);margin-top:.2rem;letter-spacing:.1em}
+.canvas-wrap{position:relative;background:#06060C;border:1px solid rgba(0,240,255,.2)}
+canvas{display:block;width:100%;height:auto;cursor:default}
+.banner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:1rem 3rem;background:rgba(0,0,0,.7);border:2px solid var(--cyan);font-family:'Unbounded',sans-serif;font-size:1.8rem;text-transform:uppercase;color:var(--cyan);pointer-events:none}
+.banner.boss{border-color:var(--danger);color:var(--danger);animation:glitch 1s infinite}
+@keyframes glitch{0%,95%,100%{transform:translate(-50%,-50%)}96%{transform:translate(-51%,-49%)}97%{transform:translate(-49%,-51%)}}
+.abilities{display:flex;gap:.5rem;margin-top:.5rem}
+.ab-btn{flex:1;padding:.6rem;background:var(--surface);border:1px solid;cursor:pointer;color:#fff;font-family:inherit;text-align:left;position:relative;overflow:hidden}
+.ab-btn:disabled{opacity:.5;cursor:not-allowed}
+.ab-btn .ab-name{font-family:'Unbounded',sans-serif;font-size:.75rem;text-transform:uppercase}
+.ab-btn .ab-desc{font-size:.6rem;color:rgba(255,255,255,.5)}
+.ab-btn .cd-bar{position:absolute;bottom:0;left:0;height:2px;background:rgba(255,255,255,.4)}
+.upgrade-stats{font-size:.7rem;line-height:1.6}
+.upgrade-stats .row{display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.05);padding:.2rem 0}
+.upgrade-stats .row span:first-child{color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.1em;font-size:.6rem}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:50;backdrop-filter:blur(4px)}
+.modal-card{max-width:420px;width:90%;text-align:center}
+.modal h2{font-size:3rem;margin:.5rem 0}
+.modal .stars-row{display:flex;gap:.5rem;justify-content:center;margin:1rem 0;font-size:3rem}
+.modal .star-glow{text-shadow:0 0 24px rgba(198,255,0,.7)}
+.modal .actions{display:flex;gap:.5rem;margin-top:1rem}
+.modal .actions button{flex:1}
+.lb{margin-top:2rem;width:100%;max-width:600px}
+.lb-row{display:flex;justify-content:space-between;font-size:.75rem;padding:.5rem 0;border-bottom:1px solid rgba(255,255,255,.05)}
+@media(max-width:768px){.game-grid{grid-template-columns:1fr}.armory{flex-direction:row;flex-wrap:wrap}.tower-btn{flex:1;min-width:120px}}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash" class="screen">
+  <p class="label cyan">// NETWORK INTRUSION DETECTED</p>
+  <h1 class="font-d"><span class="lime">NEON</span> <span class="cyan">GRID</span></h1>
+  <p style="margin-top:1rem;color:rgba(255,255,255,.7);letter-spacing:.2em;font-size:.8rem;text-transform:uppercase">Sci-fi tower defense // 50 sectors // 5 weapons // 3 abilities</p>
+  <form id="loginForm" class="panel">
+    <p class="label" style="margin-bottom:.5rem">// Operator Identification</p>
+    <input id="nameInput" maxlength="20" placeholder="ENTER CALLSIGN" required />
+    <button type="submit" class="btn btn-lime">ENTER GRID</button>
+  </form>
+  <div id="lb" class="panel lb hidden">
+    <p class="label lime">// TOP OPERATIVES</p>
+    <div id="lbRows"></div>
+  </div>
+</div>
+
+<!-- LEVEL SELECT -->
+<div id="levels" class="screen hidden">
+  <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem">
+    <div><p class="label cyan">// OPERATOR</p><h2 class="font-d" style="font-size:1.5rem" id="lvlName"></h2></div>
+    <div class="stats">
+      <div><span class="label">STARS</span><span class="lime" id="lvlStars">0</span></div>
+      <div><span class="label">RESEARCH</span><span class="cyan" id="lvlRP">0</span></div>
+      <div><span class="label">CREDITS</span><span id="lvlCr">0</span></div>
+      <div><span class="label">BEST</span><span id="lvlBS">0</span></div>
+    </div>
+    <button class="btn btn-danger" onclick="logout()">EXIT</button>
+  </div>
+  <h2 class="font-d" style="margin-top:1.5rem;font-size:2rem">50 SECTORS <span class="cyan">//</span> <span style="color:rgba(255,255,255,.6)">DEFEND THE CORE</span></h2>
+  <div id="levelGrid" class="lvl-grid"></div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="screen hidden" style="padding:1rem">
+  <div class="hud panel" style="padding:.7rem 1rem">
+    <div style="display:flex;gap:1rem;align-items:center">
+      <button class="btn" onclick="goLevels()">◂ MAP</button>
+      <div><span class="label">SECTOR</span><div class="font-d" id="gSector" style="font-size:1.1rem"></div></div>
+    </div>
+    <div class="stats">
+      <div><span class="label">LIVES</span><span class="danger" id="gLives">0</span></div>
+      <div><span class="label">CREDITS</span><span class="lime" id="gCr">0</span></div>
+      <div><span class="label">WAVE</span><span class="cyan" id="gWave">0/0</span></div>
+      <div><span class="label">SCORE</span><span id="gScore">0</span></div>
+    </div>
+    <div style="display:flex;gap:.4rem">
+      <button class="btn" id="pauseBtn" onclick="togglePause()">PAUSE</button>
+      <button class="btn" id="speedBtn" onclick="cycleSpeed()">1X</button>
+      <button class="btn btn-lime" id="waveBtn" onclick="startWave()">WAVE ▸</button>
+    </div>
+  </div>
+  <div class="game-grid">
+    <div class="armory" id="armory"></div>
+    <div>
+      <div class="canvas-wrap">
+        <canvas id="cv" width="1024" height="640"></canvas>
+        <div id="banner" class="banner hidden"></div>
+        <div id="pauseOver" class="banner hidden">PAUSED</div>
+      </div>
+      <div class="abilities" id="abilities"></div>
+    </div>
+    <div class="panel" id="upgPanel"><p class="label cyan">// SELECT</p><p style="font-size:.7rem;color:rgba(255,255,255,.5);margin-top:.5rem">Click a tower to upgrade or sell.</p></div>
+  </div>
+</div>
+
+<!-- END MODAL -->
+<div id="modal" class="modal hidden"><div class="panel modal-card"><div id="modalContent"></div></div></div>
+
+<script>
+// ========= DEFINITIONS =========
+const TOWERS = {
+  PULSE:{name:"Pulse Laser",desc:"Fast, low-damage laser.",color:"#00F0FF",glyph:"P",baseCost:50,projectile:"BEAM",
+    levels:[{cost:50,damage:8,range:110,fireRate:3.0,speed:900},{cost:60,damage:14,range:125,fireRate:3.5,speed:900},{cost:90,damage:22,range:140,fireRate:4.0,speed:900}],
+    branches:{A:{name:"Overdrive",desc:"Insane fire rate",cost:180,damage:26,range:150,fireRate:7.5,speed:900},B:{name:"Photon Lance",desc:"Long-range pierce",cost:200,damage:60,range:220,fireRate:2.0,speed:900,pierce:3}}},
+  RAILGUN:{name:"Railgun",desc:"Massive damage at long range.",color:"#C6FF00",glyph:"R",baseCost:120,projectile:"RAIL",
+    levels:[{cost:120,damage:65,range:180,fireRate:.7,speed:1400},{cost:140,damage:110,range:200,fireRate:.85,speed:1400},{cost:200,damage:180,range:220,fireRate:1,speed:1400}],
+    branches:{A:{name:"Annihilator",desc:"Devastating shot",cost:320,damage:420,range:250,fireRate:.6,speed:1600},B:{name:"Twin Rail",desc:"Double shot",cost:280,damage:130,range:230,fireRate:1.6,speed:1500}}},
+  PLASMA:{name:"Plasma Cannon",desc:"Splash damage AOE.",color:"#FF6BD8",glyph:"X",baseCost:150,projectile:"PLASMA",
+    levels:[{cost:150,damage:30,range:130,fireRate:1,speed:360,splash:38},{cost:180,damage:50,range:140,fireRate:1.2,speed:380,splash:44},{cost:240,damage:80,range:150,fireRate:1.4,speed:400,splash:50}],
+    branches:{A:{name:"Inferno",desc:"Burns enemies",cost:320,damage:100,range:160,fireRate:1.6,speed:420,splash:56,burn:30},B:{name:"Shock Mortar",desc:"Massive AOE",cost:360,damage:160,range:190,fireRate:.9,speed:360,splash:90}}},
+  CRYO:{name:"Cryo Beam",desc:"Slows enemies dramatically.",color:"#7FE0FF",glyph:"C",baseCost:100,projectile:"BEAM",
+    levels:[{cost:100,damage:4,range:120,fireRate:2.5,speed:900,slow:.45,slowDur:1.4},{cost:120,damage:8,range:135,fireRate:2.8,speed:900,slow:.6,slowDur:1.6},{cost:170,damage:14,range:150,fireRate:3,speed:900,slow:.7,slowDur:1.8}],
+    branches:{A:{name:"Glaciate",desc:"Stuns enemies",cost:250,damage:18,range:160,fireRate:2,speed:900,slow:1,slowDur:1},B:{name:"Cryo Storm",desc:"Slows multiple",cost:280,damage:24,range:170,fireRate:3.2,speed:900,slow:.7,slowDur:1.6,multi:3}}},
+  TESLA:{name:"Tesla Coil",desc:"Chains lightning.",color:"#FFD60A",glyph:"T",baseCost:180,projectile:"CHAIN",
+    levels:[{cost:180,damage:22,range:140,fireRate:1.4,speed:1200,chains:3,chainRange:80},{cost:220,damage:38,range:155,fireRate:1.6,speed:1200,chains:4,chainRange:90},{cost:300,damage:60,range:170,fireRate:1.8,speed:1200,chains:5,chainRange:100}],
+    branches:{A:{name:"Storm Caller",desc:"More chains",cost:380,damage:70,range:200,fireRate:2,speed:1200,chains:8,chainRange:130},B:{name:"Voltaic Surge",desc:"Massive damage",cost:420,damage:160,range:180,fireRate:1.6,speed:1200,chains:4,chainRange:100}}}
+};
+const TOWER_LIST=["PULSE","RAILGUN","PLASMA","CRYO","TESLA"];
+const ENEMIES = {
+  DRONE:{name:"Drone",color:"#FF6B9D",hp:30,speed:70,bounty:6,damage:1,radius:9,armor:0},
+  WALKER:{name:"Walker",color:"#FF3B30",hp:70,speed:50,bounty:10,damage:1,radius:11,armor:0},
+  SHIELDED:{name:"Shielded",color:"#80C8D0",hp:200,speed:38,bounty:22,damage:2,radius:13,armor:8},
+  STEALTH:{name:"Stealth",color:"#9D7FFF",hp:50,speed:95,bounty:14,damage:1,radius:9,armor:0,stealth:true},
+  SWARM:{name:"Swarm",color:"#FFD60A",hp:18,speed:85,bounty:4,damage:1,radius:7,armor:0},
+  TANK:{name:"Tank",color:"#C6FF00",hp:450,speed:28,bounty:38,damage:4,radius:15,armor:14},
+  BOSS:{name:"Hive Overlord",color:"#FF3B30",hp:2200,speed:30,bounty:220,damage:10,radius:22,armor:18,boss:true}
+};
+const ABILITIES = {
+  ORBITAL:{name:"Orbital Strike",desc:"Click target for AOE.",cooldown:35,target:"POINT",radius:90,damage:350,color:"#FFD60A",glyph:"◎"},
+  EMP:{name:"EMP Blast",desc:"Stun all 4s.",cooldown:45,target:"GLOBAL",duration:4,color:"#00F0FF",glyph:"⚡"},
+  REPAIR:{name:"Nanite Repair",desc:"+5 lives, +100 cr.",cooldown:60,target:"GLOBAL",lives:5,credits:100,color:"#C6FF00",glyph:"✚"}
+};
+const ABILITY_LIST=["ORBITAL","EMP","REPAIR"];
+const PATHS = [
+  [[0,5],[10,5],[10,15],[22,15],[22,5],[32,5]],
+  [[0,3],[8,3],[8,17],[16,17],[16,3],[24,3],[24,17],[32,17]],
+  [[0,10],[16,10],[16,4],[27,4],[27,16],[5,16],[5,12],[21,12],[21,7],[32,7]],
+  [[0,10],[12,10],[12,4],[20,4],[20,16],[32,16]],
+  [[0,4],[6,4],[6,16],[14,16],[14,4],[22,4],[22,16],[32,16]],
+  [[0,8],[9,8],[9,2],[18,2],[18,12],[9,12],[9,18],[27,18],[27,6],[32,6]],
+  [[0,4],[28,4],[28,16],[0,16],[0,12],[32,12]],
+  [[0,2],[12,2],[12,8],[4,8],[4,14],[16,14],[16,6],[24,6],[24,18],[32,18]]
+];
+
+const CELL=32, COLS=32, ROWS=20;
+
+function getLevel(n){
+  const idx=Math.max(1,Math.min(50,n));
+  const path=PATHS[(idx-1)%PATHS.length];
+  const waves=[];
+  const baseW=5+Math.floor(idx/4);
+  for(let i=0;i<baseW;i++){
+    const tier=idx+i, en=[];
+    if(tier<4) en.push({type:"DRONE",count:8+i*2,interval:.55});
+    else if(tier<8){en.push({type:"DRONE",count:6+i,interval:.45}); if(i%2)en.push({type:"WALKER",count:3+i,interval:.7})}
+    else if(tier<14){en.push({type:"DRONE",count:8+i,interval:.4});en.push({type:"WALKER",count:4+i,interval:.55});if(i>=2)en.push({type:"SHIELDED",count:1+(i>>1),interval:.9})}
+    else if(tier<22){en.push({type:"WALKER",count:6+i,interval:.45});en.push({type:"SHIELDED",count:2+i,interval:.7});if(!(i%2))en.push({type:"SWARM",count:12+i*2,interval:.22});if(i>=3)en.push({type:"STEALTH",count:2+i,interval:.55})}
+    else if(tier<35){en.push({type:"WALKER",count:8+i,interval:.4});en.push({type:"SHIELDED",count:4+i,interval:.6});en.push({type:"STEALTH",count:3+i,interval:.5});if(i%2)en.push({type:"SWARM",count:16+i*2,interval:.2});if(i>=2)en.push({type:"TANK",count:1+(i>>1),interval:1.4})}
+    else{en.push({type:"WALKER",count:12+i,interval:.35});en.push({type:"SHIELDED",count:6+i,interval:.5});en.push({type:"STEALTH",count:5+i,interval:.45});en.push({type:"SWARM",count:18+i*2,interval:.18});en.push({type:"TANK",count:2+(i>>1),interval:1.2})}
+    waves.push({delay:i?6:2,enemies:en});
+  }
+  if(idx%5===0) waves.push({delay:8,boss:true,enemies:[{type:"SWARM",count:20,interval:.18},{type:"BOSS",count:1+Math.floor(idx/15),interval:4.5}]});
+  return {id:idx,path,waves,startingCredits:200+Math.floor((idx-1)*8),startingLives:idx>=30?15:20,isBoss:idx%5===0};
+}
+
+// ========= ENGINE =========
+let _id=0; const nid=()=>++_id;
+function buildPath(grid){return grid.map(([c,r])=>({x:c*CELL,y:r*CELL+CELL/2}))}
+function buildBlocked(path){
+  const b=Array.from({length:COLS},()=>Array(ROWS).fill(false));
+  for(let i=0;i<path.length-1;i++){
+    const a=path[i],bb=path[i+1],dx=bb.x-a.x,dy=bb.y-a.y,len=Math.hypot(dx,dy),steps=Math.ceil(len/8);
+    for(let s=0;s<=steps;s++){
+      const t=s/steps,px=a.x+dx*t,py=a.y+dy*t;
+      const cMin=Math.max(0,Math.floor((px-18)/CELL)),cMax=Math.min(COLS-1,Math.floor((px+18)/CELL));
+      const rMin=Math.max(0,Math.floor((py-18)/CELL)),rMax=Math.min(ROWS-1,Math.floor((py+18)/CELL));
+      for(let cc=cMin;cc<=cMax;cc++)for(let rr=rMin;rr<=rMax;rr++){
+        if(Math.hypot(cc*CELL+CELL/2-px,rr*CELL+CELL/2-py)<=26) b[cc][rr]=true;
+      }
+    }
+  }
+  return b;
+}
+function scaleEnemy(d,lvl){const k=1+(lvl-1)*.18;return{...d,hp:Math.round(d.hp*k),speed:d.speed*(1+(lvl-1)*.012),bounty:Math.max(2,Math.round(d.bounty*(1+(lvl-1)*.06)))}}
+
+let G=null; // global engine state
+
+function createEngine(level){
+  const path=buildPath(level.path), blocked=buildBlocked(path);
+  return {
+    width:COLS*CELL,height:ROWS*CELL,path,blocked,
+    lives:level.startingLives,maxLives:level.startingLives,credits:level.startingCredits,score:0,
+    waveIndex:-1,waveActive:false,waveQueue:[],waveTimer:0,waves:level.waves,totalWaves:level.waves.length,
+    enemies:[],towers:[],projectiles:[],effects:[],
+    abilityCD:{ORBITAL:0,EMP:0,REPAIR:0},
+    selectedType:null,selectedTowerId:null,placingAbility:null,hover:null,mouse:{x:0,y:0},
+    speed:1,paused:false,over:false,victory:false,time:0,isBoss:!!level.isBoss,
+    bannerText:"",bannerTime:0,bossWarn:0,
+    levelId:level.id
+  };
+}
+
+function spawnEnemy(type){
+  const def=scaleEnemy(ENEMIES[type],G.waveIndex+1),s=G.path[0];
+  G.enemies.push({id:nid(),type,def,x:s.x-16,y:s.y,hp:def.hp,maxHp:def.hp,pathIdx:0,pathT:0,slow:1,slowTimer:0,stun:0,burn:0,burnDmg:0,stealth:!!def.stealth});
+}
+function damageEnemy(e,dmg){
+  if(e.def.armor) dmg=Math.max(1,dmg-e.def.armor);
+  e.hp-=dmg;
+  if(e.hp<=0){e._dead=true;G.credits+=e.def.bounty;G.score+=e.def.bounty*2;G.effects.push({type:"DEATH",x:e.x,y:e.y,color:e.def.color,life:.4,age:0,radius:e.def.radius})}
+}
+function findTarget(t){
+  let best=null,bv=-Infinity;
+  for(const e of G.enemies){
+    if(e._dead||e._leaked) continue;
+    if(Math.hypot(e.x-t.x,e.y-t.y)>t.stats.range) continue;
+    if(e.stealth && !["RAILGUN","TESLA","PLASMA"].includes(t.type)) continue;
+    const v=e.pathIdx*10000+e.pathT*1000;
+    if(v>bv){bv=v;best=e}
+  }
+  return best;
+}
+function fireTower(t,dt){
+  t.cooldown-=dt;
+  if(t.cooldown>0) return;
+  const tg=findTarget(t); if(!tg) return;
+  t.cooldown=1/t.stats.fireRate; t.lastFire=G.time;
+  const def=TOWERS[t.type];
+  if(def.projectile==="BEAM"){
+    damageEnemy(tg,t.stats.damage);
+    G.effects.push({type:"BEAM",from:{x:t.x,y:t.y},to:{x:tg.x,y:tg.y},color:def.color,life:.12,age:0});
+    if(t.type==="CRYO"){
+      tg.slow=Math.min(tg.slow,1-t.stats.slow); tg.slowTimer=t.stats.slowDur;
+      if(t.stats.slow>=1) tg.stun=t.stats.slowDur;
+      if(t.stats.multi){let c=0;for(const e of G.enemies){if(e===tg||e._dead)continue;if(Math.hypot(e.x-tg.x,e.y-tg.y)>80)continue;e.slow=Math.min(e.slow,1-t.stats.slow);e.slowTimer=t.stats.slowDur;c++;if(c>=t.stats.multi-1)break;}}
+    }
+    if(t.stats.pierce){
+      const dx=tg.x-t.x,dy=tg.y-t.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;
+      let p=0;
+      for(const e of G.enemies){if(e===tg||e._dead)continue;const ex=e.x-t.x,ey=e.y-t.y,proj=ex*ux+ey*uy;if(proj<0||proj>t.stats.range)continue;const perp=Math.abs(ex*-uy+ey*ux);if(perp<e.def.radius+6){damageEnemy(e,t.stats.damage);p++;if(p>=t.stats.pierce)break;}}
+    }
+  } else if(def.projectile==="RAIL"){
+    damageEnemy(tg,t.stats.damage);
+    G.effects.push({type:"RAIL",from:{x:t.x,y:t.y},to:{x:tg.x,y:tg.y},color:def.color,life:.22,age:0});
+  } else if(def.projectile==="PLASMA"){
+    G.projectiles.push({id:nid(),type:"PLASMA",x:t.x,y:t.y,targetId:tg.id,damage:t.stats.damage,speed:t.stats.speed,splash:t.stats.splash,burn:t.stats.burn||0,color:def.color});
+  } else if(def.projectile==="CHAIN"){
+    let cur=tg,visited=new Set(),chains=t.stats.chains,dmg=t.stats.damage,pts=[{x:t.x,y:t.y}];
+    while(cur && chains>0){
+      visited.add(cur.id); damageEnemy(cur,dmg); pts.push({x:cur.x,y:cur.y}); chains--;
+      if(chains<=0) break;
+      let next=null,bd=t.stats.chainRange;
+      for(const e of G.enemies){if(visited.has(e.id)||e._dead)continue;const d=Math.hypot(e.x-cur.x,e.y-cur.y);if(d<bd){bd=d;next=e}}
+      cur=next;
+    }
+    G.effects.push({type:"CHAIN",points:pts,color:def.color,life:.18,age:0});
+  }
+}
+function moveEnemy(e,dt){
+  if(e.stun>0){e.stun-=dt;return}
+  let rem=e.def.speed*e.slow*dt;
+  while(rem>0 && e.pathIdx<G.path.length-1){
+    const a=G.path[e.pathIdx],b=G.path[e.pathIdx+1],sl=Math.hypot(b.x-a.x,b.y-a.y),sr=sl*(1-e.pathT);
+    if(rem<sr){e.pathT+=rem/sl;rem=0}else{rem-=sr;e.pathIdx++;e.pathT=0}
+  }
+  if(e.pathIdx>=G.path.length-1){e._leaked=true;return}
+  const a=G.path[e.pathIdx],b=G.path[e.pathIdx+1];
+  e.x=a.x+(b.x-a.x)*e.pathT; e.y=a.y+(b.y-a.y)*e.pathT;
+}
+function startWave(){
+  if(G.waveActive||G.over||G.waveIndex+1>=G.waves.length) return;
+  G.waveIndex++;
+  const w=G.waves[G.waveIndex],q=[]; let t=0;
+  for(const grp of w.enemies) for(let i=0;i<grp.count;i++){q.push({type:grp.type,time:t});t+=grp.interval}
+  G.waveQueue=q; G.waveTimer=0; G.waveActive=true;
+  G.bannerTime=2.5;
+  G.bannerText=w.boss?`BOSS WAVE — ${G.waveIndex+1}/${G.totalWaves}`:`WAVE ${G.waveIndex+1}/${G.totalWaves}`;
+  if(w.boss) G.bossWarn=2.5;
+}
+function castAbility(name,x,y){
+  const ab=ABILITIES[name];
+  if(G.abilityCD[name]>0) return false;
+  if(ab.target==="POINT"){
+    for(const e of G.enemies) if(Math.hypot(e.x-x,e.y-y)<=ab.radius) damageEnemy(e,ab.damage);
+    G.effects.push({type:"ORBITAL",x,y,color:ab.color,radius:ab.radius,life:.7,age:0});
+  } else if(name==="EMP"){
+    for(const e of G.enemies) e.stun=ab.duration;
+    G.effects.push({type:"EMP",x:G.width/2,y:G.height/2,color:ab.color,life:.6,age:0});
+  } else if(name==="REPAIR"){
+    G.lives=Math.min(G.maxLives,G.lives+ab.lives); G.credits+=ab.credits;
+    G.effects.push({type:"REPAIR",x:G.width/2,y:30,color:ab.color,life:1.2,age:0});
+  }
+  G.abilityCD[name]=ab.cooldown;
+  return true;
+}
+function update(dt){
+  if(G.paused||G.over) return;
+  G.time+=dt;
+  if(G.bannerTime>0) G.bannerTime-=dt;
+  if(G.bossWarn>0) G.bossWarn-=dt;
+  if(G.waveActive){
+    G.waveTimer+=dt;
+    while(G.waveQueue.length && G.waveQueue[0].time<=G.waveTimer){spawnEnemy(G.waveQueue.shift().type)}
+    if(!G.waveQueue.length && !G.enemies.length){G.waveActive=false; G.credits+=30}
+  }
+  for(const e of G.enemies){
+    moveEnemy(e,dt);
+    if(e.slowTimer>0){e.slowTimer-=dt; if(e.slowTimer<=0) e.slow=1}
+    if(e.burn>0){e.burn-=dt; damageEnemy(e,e.burnDmg*dt)}
+    if(e._leaked){G.lives-=e.def.damage; if(G.lives<=0){G.lives=0;G.over=true}}
+  }
+  G.enemies=G.enemies.filter(e=>!e._dead&&!e._leaked);
+  for(const t of G.towers) fireTower(t,dt);
+  // projectiles
+  for(const p of G.projectiles){
+    const tg=G.enemies.find(e=>e.id===p.targetId&&!e._dead);
+    let tx=tg?tg.x:p.x+(p.lDx||0)*100, ty=tg?tg.y:p.y+(p.lDy||0)*100;
+    const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy)||1; p.lDx=dx/d; p.lDy=dy/d;
+    const m=p.speed*dt;
+    if(m>=d && tg){
+      damageEnemy(tg,p.damage);
+      if(p.splash){for(const e of G.enemies){if(e===tg||e._dead)continue;if(Math.hypot(e.x-tg.x,e.y-tg.y)<=p.splash){damageEnemy(e,p.damage*.6);if(p.burn){e.burn=3;e.burnDmg=p.burn}}}G.effects.push({type:"EXPLODE",x:tg.x,y:tg.y,color:p.color,radius:p.splash,life:.35,age:0})}
+      if(p.burn){tg.burn=3;tg.burnDmg=p.burn}
+      p._dead=true;
+    } else {p.x+=(dx/d)*m; p.y+=(dy/d)*m}
+  }
+  G.projectiles=G.projectiles.filter(p=>!p._dead);
+  for(const e of G.effects) e.age+=dt;
+  G.effects=G.effects.filter(e=>e.age<e.life);
+  for(const k in G.abilityCD) if(G.abilityCD[k]>0) G.abilityCD[k]-=dt;
+  // victory
+  if(G.waveIndex+1>=G.waves.length && !G.waveActive && !G.enemies.length && !G.waveQueue.length && !G.over){
+    G.over=true; G.victory=true;
+  }
+}
+
+function placeTower(c,r,type){
+  if(c<0||c>=COLS||r<0||r>=ROWS) return false;
+  if(G.blocked[c][r]) return false;
+  if(G.towers.some(t=>t.col===c&&t.row===r)) return false;
+  const def=TOWERS[type];
+  if(G.credits<def.baseCost) return false;
+  G.credits-=def.baseCost;
+  G.towers.push({id:nid(),type,col:c,row:r,x:c*CELL+CELL/2,y:r*CELL+CELL/2,level:1,branch:null,stats:{...def.levels[0]},cooldown:0,lastFire:0});
+  return true;
+}
+function upgradeTower(id,branch){
+  const t=G.towers.find(x=>x.id===id); if(!t||t.level>=4) return false;
+  let cost,stats,nl,nb;
+  if(t.level<3){cost=TOWERS[t.type].levels[t.level].cost;nl=t.level+1;nb=null;stats={...TOWERS[t.type].levels[nl-1]}}
+  else{if(!branch) return false;cost=TOWERS[t.type].branches[branch].cost;nl=4;nb=branch;stats={...TOWERS[t.type].branches[branch]}}
+  if(G.credits<cost) return false;
+  G.credits-=cost; t.level=nl; t.branch=nb; t.stats=stats; return true;
+}
+function sellTower(id){
+  const t=G.towers.find(x=>x.id===id); if(!t) return;
+  let total=TOWERS[t.type].levels[0].cost;
+  for(let i=1;i<t.level&&i<3;i++) total+=TOWERS[t.type].levels[i].cost;
+  if(t.level===4&&t.branch) total+=TOWERS[t.type].branches[t.branch].cost;
+  G.credits+=Math.floor(total*.7);
+  G.towers=G.towers.filter(x=>x.id!==id);
+  if(G.selectedTowerId===id) G.selectedTowerId=null;
+}
+
+// ========= RENDER =========
+function render(ctx){
+  ctx.clearRect(0,0,G.width,G.height);
+  ctx.fillStyle="#06060C"; ctx.fillRect(0,0,G.width,G.height);
+  // grid
+  ctx.lineWidth=1; ctx.strokeStyle="rgba(0,240,255,.05)";
+  for(let x=0;x<=G.width;x+=CELL){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,G.height);ctx.stroke()}
+  for(let y=0;y<=G.height;y+=CELL){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(G.width,y);ctx.stroke()}
+  for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++)if(!G.blocked[c][r]){ctx.fillStyle="rgba(0,240,255,.018)";ctx.fillRect(c*CELL+1,r*CELL+1,CELL-2,CELL-2)}
+  // path
+  ctx.lineCap="round"; ctx.lineJoin="round";
+  ctx.strokeStyle="rgba(255,59,48,.18)"; ctx.lineWidth=36;
+  ctx.beginPath(); ctx.moveTo(G.path[0].x,G.path[0].y);
+  for(let i=1;i<G.path.length;i++) ctx.lineTo(G.path[i].x,G.path[i].y);
+  ctx.stroke();
+  ctx.strokeStyle="rgba(20,22,30,.95)"; ctx.lineWidth=28; ctx.stroke();
+  ctx.setLineDash([6,8]); ctx.strokeStyle="rgba(255,59,48,.6)"; ctx.lineWidth=1.5;
+  ctx.lineDashOffset=-((Date.now()/60)%14); ctx.stroke();
+  ctx.setLineDash([]);
+  // start/end nodes
+  const sN=G.path[0],eN=G.path[G.path.length-1];
+  ctx.fillStyle="rgba(0,240,255,.18)";ctx.beginPath();ctx.arc(sN.x,sN.y,18,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#00F0FF";ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle="rgba(255,59,48,.2)";ctx.beginPath();ctx.arc(eN.x,eN.y,18,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#FF3B30";ctx.stroke();
+  // hover
+  if(G.hover && G.selectedType){
+    const [c,r]=G.hover, def=TOWERS[G.selectedType];
+    const can=!G.blocked[c]?.[r] && !G.towers.some(t=>t.col===c&&t.row===r), enough=G.credits>=def.baseCost, ok=can&&enough;
+    ctx.fillStyle=ok?"rgba(198,255,0,.18)":"rgba(255,59,48,.22)"; ctx.fillRect(c*CELL,r*CELL,CELL,CELL);
+    ctx.strokeStyle=ok?"#C6FF00":"#FF3B30"; ctx.lineWidth=1; ctx.strokeRect(c*CELL+.5,r*CELL+.5,CELL-1,CELL-1);
+    if(ok){ctx.beginPath();ctx.arc(c*CELL+CELL/2,r*CELL+CELL/2,def.levels[0].range,0,Math.PI*2);ctx.strokeStyle="rgba(198,255,0,.35)";ctx.setLineDash([3,4]);ctx.stroke();ctx.setLineDash([])}
+  }
+  // towers
+  for(const t of G.towers){
+    const def=TOWERS[t.type];
+    ctx.fillStyle="rgba(15,18,24,.95)"; ctx.beginPath(); ctx.arc(t.x,t.y,13,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle=def.color; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle=def.color; ctx.font="bold 12px JetBrains Mono,monospace"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(def.glyph,t.x,t.y);
+    const lp=Math.min(t.level,3); for(let i=0;i<lp;i++){ctx.fillStyle=def.color;ctx.beginPath();ctx.arc(t.x-8+i*8,t.y+16,1.6,0,Math.PI*2);ctx.fill()}
+    if(t.level===4){ctx.fillStyle=t.branch==="A"?"#FFD60A":"#FF6BD8";ctx.beginPath();ctx.arc(t.x,t.y-17,2,0,Math.PI*2);ctx.fill()}
+    if(G.time-t.lastFire<.08){ctx.fillStyle=def.color+"33";ctx.beginPath();ctx.arc(t.x,t.y,18,0,Math.PI*2);ctx.fill()}
+  }
+  // enemies
+  for(const e of G.enemies){
+    const def=e.def;
+    ctx.fillStyle="rgba(0,0,0,.3)";ctx.beginPath();ctx.ellipse(e.x,e.y+def.radius-1,def.radius*.9,3,0,0,Math.PI*2);ctx.fill();
+    if(e.stealth) ctx.globalAlpha=.5;
+    ctx.fillStyle=def.color;
+    if(def.boss){ctx.beginPath();ctx.moveTo(e.x,e.y-def.radius);ctx.lineTo(e.x+def.radius,e.y);ctx.lineTo(e.x,e.y+def.radius);ctx.lineTo(e.x-def.radius,e.y);ctx.closePath();ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.stroke()}
+    else if(def.armor>5){ctx.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2,px=e.x+Math.cos(a)*def.radius,py=e.y+Math.sin(a)*def.radius;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}ctx.closePath();ctx.fill()}
+    else{ctx.beginPath();ctx.arc(e.x,e.y,def.radius,0,Math.PI*2);ctx.fill()}
+    ctx.globalAlpha=1;
+    const hpR=Math.max(0,e.hp/e.maxHp), bw=def.radius*2;
+    ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(e.x-bw/2,e.y-def.radius-7,bw,3);
+    ctx.fillStyle=hpR>.5?"#C6FF00":hpR>.25?"#FFD60A":"#FF3B30"; ctx.fillRect(e.x-bw/2,e.y-def.radius-7,bw*hpR,3);
+  }
+  // projectiles
+  for(const p of G.projectiles){
+    if(p.type==="PLASMA"){const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,8);g.addColorStop(0,p.color);g.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,Math.PI*2);ctx.fill()}
+  }
+  // effects
+  for(const eff of G.effects){
+    const t=eff.age/eff.life,a=1-t;
+    ctx.globalAlpha=a;
+    if(eff.type==="BEAM"){ctx.strokeStyle=eff.color;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(eff.from.x,eff.from.y);ctx.lineTo(eff.to.x,eff.to.y);ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle="#fff";ctx.stroke()}
+    else if(eff.type==="RAIL"){ctx.strokeStyle=eff.color;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(eff.from.x,eff.from.y);ctx.lineTo(eff.to.x,eff.to.y);ctx.stroke()}
+    else if(eff.type==="CHAIN"){ctx.strokeStyle=eff.color;ctx.lineWidth=2;ctx.beginPath();const pts=eff.points;ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++){ctx.lineTo(pts[i].x+(Math.random()-.5)*8,pts[i].y+(Math.random()-.5)*8)}ctx.stroke()}
+    else if(eff.type==="EXPLODE"){const r=eff.radius*(.5+.5*t);ctx.fillStyle=eff.color;ctx.globalAlpha=a*.4;ctx.beginPath();ctx.arc(eff.x,eff.y,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=a;ctx.strokeStyle=eff.color;ctx.lineWidth=2;ctx.beginPath();ctx.arc(eff.x,eff.y,r,0,Math.PI*2);ctx.stroke()}
+    else if(eff.type==="DEATH"){ctx.strokeStyle=eff.color;ctx.beginPath();ctx.arc(eff.x,eff.y,eff.radius*(1+t),0,Math.PI*2);ctx.stroke()}
+    else if(eff.type==="ORBITAL"){const r=eff.radius*(.4+.6*t);ctx.fillStyle=eff.color;ctx.globalAlpha=a*.5;ctx.beginPath();ctx.arc(eff.x,eff.y,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=a;ctx.lineWidth=3;ctx.strokeStyle=eff.color;ctx.beginPath();ctx.arc(eff.x,eff.y,r,0,Math.PI*2);ctx.stroke()}
+    else if(eff.type==="EMP"){ctx.strokeStyle=eff.color;ctx.lineWidth=4;ctx.beginPath();ctx.arc(eff.x,eff.y,200*t,0,Math.PI*2);ctx.stroke()}
+    ctx.globalAlpha=1;
+  }
+  // selected range
+  const sel=G.towers.find(x=>x.id===G.selectedTowerId);
+  if(sel){ctx.beginPath();ctx.arc(sel.x,sel.y,sel.stats.range,0,Math.PI*2);ctx.strokeStyle="rgba(0,240,255,.7)";ctx.setLineDash([4,4]);ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="rgba(0,240,255,.04)";ctx.fill()}
+  // ability cursor
+  if(G.placingAbility==="ORBITAL"){ctx.strokeStyle="#FFD60A";ctx.setLineDash([6,4]);ctx.lineWidth=2;ctx.beginPath();ctx.arc(G.mouse.x,G.mouse.y,90,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="rgba(255,214,10,.12)";ctx.fill()}
+}
+
+// ========= STATE / PERSISTENCE =========
+let profile=null;
+function loadProfile(name){
+  const data=localStorage.getItem("ng_"+name);
+  if(data) return JSON.parse(data);
+  return {name,maxLevel:1,stars:{},credits:0,research:0,bestScore:0};
+}
+function saveProfile(){localStorage.setItem("ng_"+profile.name,JSON.stringify(profile));updateLB()}
+function updateLB(){
+  const all=[];
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ng_")){try{all.push(JSON.parse(localStorage.getItem(k)))}catch(e){}}}
+  all.sort((a,b)=>b.bestScore-a.bestScore);
+  const lb=document.getElementById("lbRows"); lb.innerHTML="";
+  if(!all.length){document.getElementById("lb").classList.add("hidden");return}
+  document.getElementById("lb").classList.remove("hidden");
+  all.slice(0,5).forEach((p,i)=>{
+    const stars=Object.values(p.stars||{}).reduce((a,b)=>a+b,0);
+    lb.innerHTML+=`<div class="lb-row"><span class="cyan">#${i+1} ${p.name}</span><span>SECTOR ${p.maxLevel} · <span class="lime">${stars}★</span> · ${p.bestScore.toLocaleString()}</span></div>`;
+  });
+}
+
+// ========= UI =========
+function show(id){["splash","levels","game"].forEach(s=>document.getElementById(s).classList.toggle("hidden",s!==id))}
+function logout(){profile=null;localStorage.removeItem("ng_current");show("splash");updateLB()}
+function goLevels(){show("levels");renderLevels()}
+
+document.getElementById("loginForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const name=document.getElementById("nameInput").value.trim().toUpperCase();
+  if(!name) return;
+  profile=loadProfile(name);
+  localStorage.setItem("ng_current",name);
+  saveProfile();
+  goLevels();
+});
+
+function renderLevels(){
+  document.getElementById("lvlName").textContent=profile.name;
+  const stars=Object.values(profile.stars).reduce((a,b)=>a+b,0);
+  document.getElementById("lvlStars").textContent=stars+"/150";
+  document.getElementById("lvlRP").textContent=profile.research;
+  document.getElementById("lvlCr").textContent=profile.credits;
+  document.getElementById("lvlBS").textContent=profile.bestScore.toLocaleString();
+  const grid=document.getElementById("levelGrid"); grid.innerHTML="";
+  for(let i=1;i<=50;i++){
+    const unlocked=i<=profile.maxLevel, isBoss=i%5===0, s=profile.stars[i]||0;
+    const btn=document.createElement("button");
+    btn.className="lvl-cell"+(isBoss?" boss":""); btn.disabled=!unlocked;
+    btn.innerHTML=`${unlocked?"":"🔒"}<div>${String(i).padStart(2,"0")}</div><div class="stars">${[1,2,3].map(x=>`<span class="${x<=s?"star-on":"star-off"}">★</span>`).join("")}</div>`;
+    btn.onclick=()=>startLevel(i);
+    grid.appendChild(btn);
+  }
+}
+
+function startLevel(id){
+  G=createEngine(getLevel(id));
+  document.getElementById("gSector").textContent=`${String(id).padStart(2,"0")}${G.isBoss?" [BOSS]":""}`;
+  renderArmory(); renderAbilities(); renderUpgPanel(); updateHUD();
+  show("game");
+}
+function renderArmory(){
+  const a=document.getElementById("armory"); a.innerHTML="";
+  TOWER_LIST.forEach(tt=>{
+    const def=TOWERS[tt];
+    const b=document.createElement("button");
+    b.className="tower-btn"; b.disabled=G.credits<def.baseCost;
+    b.innerHTML=`<div class="name" style="color:${def.color}">[${def.glyph}] ${def.name}</div><div class="desc">${def.desc}</div><div class="cost">$ ${def.baseCost}</div>`;
+    b.onclick=()=>{G.selectedType=G.selectedType===tt?null:tt;G.selectedTowerId=null;renderArmory();renderUpgPanel()};
+    if(G.selectedType===tt) b.classList.add("active");
+    a.appendChild(b);
+  });
+}
+function renderAbilities(){
+  const a=document.getElementById("abilities"); a.innerHTML="";
+  ABILITY_LIST.forEach(id=>{
+    const ab=ABILITIES[id]; const cd=G.abilityCD[id]; const ready=cd<=0;
+    const b=document.createElement("button");
+    b.className="ab-btn"; b.disabled=!ready; b.style.borderColor=ab.color;
+    b.innerHTML=`<div style="display:flex;gap:.5rem;align-items:center"><span style="font-family:Unbounded;font-size:1.5rem;color:${ab.color}">${ab.glyph}</span><div style="flex:1"><div class="ab-name" style="color:${ab.color}">${ab.name}</div><div class="ab-desc">${ab.desc}</div></div>${!ready?`<span style="font-size:.75rem">${cd.toFixed(1)}s</span>`:""}</div>${!ready?`<div class="cd-bar" style="width:${(1-cd/ab.cooldown)*100}%"></div>`:""}`;
+    b.onclick=()=>{if(!ready)return;if(ab.target==="POINT"){G.placingAbility=G.placingAbility===id?null:id}else{castAbility(id);renderAbilities()}};
+    a.appendChild(b);
+  });
+}
+function renderUpgPanel(){
+  const p=document.getElementById("upgPanel");
+  const t=G.towers.find(x=>x.id===G.selectedTowerId);
+  if(!t){p.innerHTML=`<p class="label cyan">// SELECT</p><p style="font-size:.7rem;color:rgba(255,255,255,.5);margin-top:.5rem">Click a tower to upgrade or sell.</p>`;return}
+  const def=TOWERS[t.type];
+  let total=def.levels[0].cost;
+  for(let i=1;i<t.level&&i<3;i++) total+=def.levels[i].cost;
+  if(t.level===4&&t.branch) total+=def.branches[t.branch].cost;
+  const sellV=Math.floor(total*.7);
+  const canBasic=t.level<3, canBranch=t.level===3, upCost=canBasic?def.levels[t.level].cost:null;
+  const stats=t.stats;
+  let html=`<p class="label" style="color:${def.color}">// ${def.glyph}-CLASS</p><h3 class="font-d" style="font-size:1.1rem">${def.name}</h3><p style="font-size:.6rem;color:rgba(255,255,255,.4);margin-bottom:.5rem">${t.level===4?"BRANCH "+t.branch:"Level "+t.level}</p><div class="upgrade-stats">`;
+  html+=`<div class="row"><span>DMG</span><span>${stats.damage}</span></div>`;
+  html+=`<div class="row"><span>RANGE</span><span>${stats.range}</span></div>`;
+  html+=`<div class="row"><span>RATE</span><span>${stats.fireRate.toFixed(1)}/s</span></div>`;
+  if(stats.splash) html+=`<div class="row"><span>SPLASH</span><span>${stats.splash}</span></div>`;
+  if(stats.slow) html+=`<div class="row"><span>SLOW</span><span>${(stats.slow*100).toFixed(0)}%</span></div>`;
+  if(stats.chains) html+=`<div class="row"><span>CHAINS</span><span>${stats.chains}</span></div>`;
+  html+=`</div>`;
+  if(canBasic) html+=`<button class="btn btn-lime" style="width:100%;margin-top:.5rem" ${G.credits<upCost?"disabled":""} onclick="doUpgrade()">UPGRADE [${upCost}]</button>`;
+  if(canBranch){html+=`<p class="label cyan" style="margin-top:.5rem">// CHOOSE PATH</p>`;["A","B"].forEach(br=>{const b=def.branches[br];html+=`<button class="tower-btn" style="margin-top:.3rem;width:100%" ${G.credits<b.cost?"disabled":""} onclick="doUpgrade('${br}')"><div class="name lime">${b.name}</div><div class="desc">${b.desc}</div><div class="cost">$ ${b.cost}</div></button>`})}
+  html+=`<button class="btn btn-danger" style="width:100%;margin-top:.5rem" onclick="doSell()">SELL [+${sellV}]</button>`;
+  p.innerHTML=html;
+}
+function doUpgrade(br){upgradeTower(G.selectedTowerId,br);renderUpgPanel();renderArmory();updateHUD()}
+function doSell(){sellTower(G.selectedTowerId);renderUpgPanel();renderArmory();updateHUD()}
+function togglePause(){G.paused=!G.paused;document.getElementById("pauseBtn").textContent=G.paused?"RESUME":"PAUSE";document.getElementById("pauseOver").classList.toggle("hidden",!G.paused)}
+function cycleSpeed(){G.speed=G.speed===1?2:G.speed===2?3:1;document.getElementById("speedBtn").textContent=G.speed+"X"}
+window.startWave=startWave;
+window.doUpgrade=doUpgrade; window.doSell=doSell;
+window.togglePause=togglePause; window.cycleSpeed=cycleSpeed;
+window.logout=logout; window.goLevels=goLevels;
+
+function updateHUD(){
+  if(!G) return;
+  document.getElementById("gLives").textContent=G.lives;
+  document.getElementById("gCr").textContent=G.credits;
+  document.getElementById("gWave").textContent=`${Math.max(0,G.waveIndex+1)}/${G.totalWaves}`;
+  document.getElementById("gScore").textContent=G.score.toLocaleString();
+  document.getElementById("waveBtn").style.display=(!G.waveActive&&G.waveIndex+1<G.totalWaves)?"":"none";
+  const banner=document.getElementById("banner");
+  if(G.bannerTime>0){banner.textContent=G.bannerText;banner.classList.toggle("boss",G.bossWarn>0);banner.classList.remove("hidden")}
+  else banner.classList.add("hidden");
+}
+
+// ========= CANVAS INPUT =========
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+function canvasCoords(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*G.width,y:(e.clientY-r.top)/r.height*G.height}}
+cv.addEventListener("mousemove",e=>{if(!G)return;const{x,y}=canvasCoords(e);G.mouse={x,y};G.hover=[Math.floor(x/CELL),Math.floor(y/CELL)]});
+cv.addEventListener("click",e=>{
+  if(!G||G.over) return;
+  const{x,y}=canvasCoords(e);
+  if(G.placingAbility==="ORBITAL"){castAbility("ORBITAL",x,y);G.placingAbility=null;renderAbilities();return}
+  const c=Math.floor(x/CELL),r=Math.floor(y/CELL);
+  const t=G.towers.find(t=>t.col===c&&t.row===r);
+  if(t){G.selectedTowerId=t.id;G.selectedType=null;renderArmory();renderUpgPanel();return}
+  if(G.selectedType){placeTower(c,r,G.selectedType);renderArmory();updateHUD();return}
+  G.selectedTowerId=null;renderUpgPanel();
+});
+
+// ========= GAME LOOP =========
+let lastT=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-lastT)/1000); lastT=now;
+  if(G && !G.paused && !G.over){update(dt*G.speed); render(ctx); updateHUD(); renderAbilities()}
+  else if(G){render(ctx)}
+  if(G && G.over && !G._submitted){
+    G._submitted=true;
+    const lifeR=G.lives/G.maxLives, stars=G.victory?(lifeR>=.9?3:lifeR>=.5?2:1):0;
+    const id=G.levelId;
+    const prev=profile.stars[id]||0;
+    if(stars>prev){profile.research+=(stars-prev)*3;profile.stars[id]=stars}
+    profile.credits+=(G.victory?100+stars*50:20);
+    if(G.victory && id>=profile.maxLevel) profile.maxLevel=Math.min(50,id+1);
+    if(G.score>profile.bestScore) profile.bestScore=G.score;
+    saveProfile();
+    showEndModal(G.victory,stars,G.score,id);
+  }
+  requestAnimationFrame(loop);
+}
+function showEndModal(v,s,sc,id){
+  const m=document.getElementById("modal"),c=document.getElementById("modalContent");
+  c.innerHTML=`<p class="label" style="color:${v?'#C6FF00':'#FF3B30'}">// SECTOR ${String(id).padStart(2,"0")}</p>
+    <h2 class="font-d ${v?'lime':'danger'}">${v?'VICTORY':'DEFEATED'}</h2>
+    ${v?`<div class="stars-row">${[1,2,3].map(x=>`<span class="${x<=s?'lime star-glow':'star-off'}">★</span>`).join("")}</div>`:""}
+    <div style="margin:1rem 0"><div class="row" style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.1);padding:.5rem 0"><span class="label">SCORE</span><span class="cyan">${sc.toLocaleString()}</span></div>${v?`<div class="row" style="display:flex;justify-content:space-between;padding:.5rem 0"><span class="label">REWARD</span><span class="lime">+${100+s*50} CR</span></div>`:""}</div>
+    <div class="actions">
+      <button class="btn" onclick="hideModal();startLevel(${id})">RETRY</button>
+      ${v&&id<50?`<button class="btn btn-lime" onclick="hideModal();startLevel(${id+1})">NEXT ▸</button>`:""}
+      <button class="btn" onclick="hideModal();goLevels()">MAP</button>
+    </div>`;
+  m.classList.remove("hidden");
+}
+window.hideModal=()=>document.getElementById("modal").classList.add("hidden");
+window.startLevel=startLevel;
+
+// ========= INIT =========
+const saved=localStorage.getItem("ng_current");
+if(saved){profile=loadProfile(saved);goLevels()}
+updateLB();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+```
